@@ -1,0 +1,304 @@
+================================================================================
+ETL JOB EXECUTION LOG - FAILED RUN (DATA SKEW ISSUE)
+================================================================================
+Job Name:           daily_sales_aggregation
+Job ID:             JOB_2026020103_000923
+Run Date:           2026-02-01
+Run Time:           03:00:00 - 07:45:30 UTC (ABORTED)
+Status:             FAILED - DATA SKEW DETECTED
+Duration:           4 hours 45 minutes 30 seconds (exceeded SLA of 3 hours)
+Exit Code:          128 (resource exhaustion)
+Environment:        PRODUCTION
+Operator:           SCHEDULER_AUTO
+
+================================================================================
+PRE-EXECUTION CHECKS
+================================================================================
+[2026-02-01 03:00:00] INFO    - Pre-execution validation started
+[2026-02-01 03:00:05] INFO    - ✓ File availability verified: 156 files, 890.45 GB
+[2026-02-01 03:00:10] INFO    - ✓ Previous run completed successfully
+[2026-02-01 03:00:15] INFO    - ✓ Database connectivity verified
+[2026-02-01 03:00:15] INFO    - Pre-execution checks PASSED
+
+================================================================================
+EXECUTION DETAILS
+================================================================================
+[2026-02-01 03:00:20] INFO    - Loading graph: daily_sales_aggregation.mp
+[2026-02-01 03:00:25] INFO    - Graph compilation successful
+[2026-02-01 03:00:30] INFO    - Initializing 8 parallel execution threads
+
+[2026-02-01 03:00:35] INFO    - Component: FileInput::orders_processed
+[2026-02-01 03:00:35] INFO    - Starting distributed read from 156 partitions
+[2026-02-01 03:12:45] INFO    - ✓ Read complete: 9,876,543 records, 875.23 GB
+[2026-02-01 03:12:45] INFO    - Average read rate: 190.4 MB/sec
+
+[2026-02-01 03:12:50] INFO    - Component: JoinOp::enrich_with_product
+[2026-02-01 03:12:50] INFO    - Loading product dimension to cache
+[2026-02-01 03:12:55] INFO    - ✓ Cache loaded: 234,567 product records (1.2 GB)
+[2026-02-01 03:12:55] INFO    - Starting left outer join...
+[2026-02-01 03:25:30] INFO    - ✓ Join 1/2 complete: 9,876,543 records
+
+[2026-02-01 03:25:35] INFO    - Component: JoinOp::enrich_with_date
+[2026-02-01 03:25:35] INFO    - Joining with date dimension...
+[2026-02-01 03:26:45] INFO    - ✓ Join 2/2 complete: 9,876,543 records
+
+[2026-02-01 03:26:50] INFO    - Component: DerivationOp::calculate_kpis
+[2026-02-01 03:26:50] INFO    - Calculating 18 derived metrics...
+[2026-02-01 03:35:20] INFO    - ✓ KPI calculation complete
+
+[2026-02-01 03:35:25] INFO    - Component: AggregateOp::agg_daily_by_customer
+[2026-02-01 03:35:25] INFO    - Starting aggregation by customer dimension...
+[2026-02-01 03:35:25] INFO    - Group-by keys: (order_date, customer_id, customer_name, customer_segment)
+[2026-02-01 03:35:25] INFO    - Parallel degree: 8
+
+[2026-02-01 03:35:30] WARNING - MEMORY PRESSURE DETECTED
+[2026-02-01 03:35:31] WARNING - Memory usage: 7,945 MB / 8,192 MB (96.9%)
+[2026-02-01 03:35:32] WARNING - Spilling to disk for aggregation sort
+[2026-02-01 03:35:35] INFO    - Spill file 1 created: /tmp/agg_spill_001.tmp (234 MB)
+
+[2026-02-01 03:36:00] WARNING - DATA SKEW DETECTED
+[2026-02-01 03:36:01] ERROR   - CRITICAL: Severe data skew on customer_id dimension
+[2026-02-01 03:36:01] ERROR   - Skew Analysis:
+[2026-02-01 03:36:01] ERROR   -   Thread 0: 3,245,678 records (32.8%)
+[2026-02-01 03:36:01] ERROR   -   Thread 1: 1,567,234 records (15.9%)
+[2026-02-01 03:36:02] ERROR   -   Thread 2: 892,456 records (9.0%)
+[2026-02-01 03:36:02] ERROR   -   Thread 3: 756,234 records (7.7%)
+[2026-02-01 03:36:02] ERROR   -   Thread 4: 1,234,567 records (12.5%)
+[2026-02-01 03:36:02] ERROR   -   Thread 5: 645,890 records (6.5%)
+[2026-02-01 03:36:02] ERROR   -   Thread 6: 523,456 records (5.3%)
+[2026-02-01 03:36:02] ERROR   -   Thread 7: 411,032 records (4.2%)
+
+[2026-02-01 03:36:03] ERROR   - Skew Factor: 78.3% (threshold: 25%)
+[2026-02-01 03:36:03] ERROR   - Root Cause: Customer ID 5678901 has 3.2M orders from single day
+[2026-02-01 03:36:03] ERROR   -   Reason: Batch order from major customer (Amazon wholesale)
+[2026-02-01 03:36:03] ERROR   -   Normal daily average: 8,500 orders per customer
+[2026-02-01 03:36:03] ERROR   -   This customer: 3,245,678 orders (381x normal)
+
+[2026-02-01 03:36:05] INFO    - Thread 0 processing skewed data, sorting...
+[2026-02-01 03:40:15] WARNING - Temp spool approaching limit
+[2026-02-01 03:40:15] WARNING - Temp storage used: 89.4 GB / 100 GB (89.4%)
+
+[2026-02-01 03:40:20] ERROR   - SPILL FAILURE: Insufficient temporary storage
+[2026-02-01 03:40:20] ERROR   - Temp spool capacity: 100 GB
+[2026-02-01 03:40:21] ERROR   - Requested: 115 GB (for spill files)
+[2026-02-01 03:40:21] ERROR   - Available: 10.6 GB
+[2026-02-01 03:40:21] ERROR   - Deficit: 104.4 GB
+
+[2026-02-01 03:40:25] ERROR   - THREAD 0 MEMORY OUT OF BOUNDS
+[2026-02-01 03:40:25] ERROR   - Memory allocation failure on sort operation
+[2026-02-01 03:40:26] ERROR   - Process attempting to allocate: 256 MB
+[2026-02-01 03:40:26] ERROR   - Available memory: 0 MB (all consumed)
+[2026-02-01 03:40:26] ERROR   - Threads blocked waiting for memory
+
+[2026-02-01 03:40:30] FATAL   - DEADLOCK DETECTED
+[2026-02-01 03:40:30] FATAL   - Thread 0: waiting for memory (Thread 3 holds lock)
+[2026-02-01 03:40:30] FATAL   - Thread 3: waiting for disk I/O (Thread 0 owns resource)
+[2026-02-01 03:40:30] FATAL   - Deadlock recovery timeout: 60 seconds
+
+[2026-02-01 03:41:30] FATAL   - ABORTING JOB - Deadlock unresolved after timeout
+[2026-02-01 03:41:31] FATAL   - Attempting graceful shutdown...
+[2026-02-01 03:41:35] INFO    - Killing 8 execution threads
+[2026-02-01 03:41:40] INFO    - Releasing memory and temp storage
+[2026-02-01 03:41:45] INFO    - Flushing pending writes (partial data exists)
+[2026-02-01 03:41:50] WARN    - WARNING: Incomplete output files not removed (for analysis)
+[2026-02-01 03:41:55] INFO    - Job termination completed
+
+================================================================================
+ROOT CAUSE ANALYSIS
+================================================================================
+
+PRIMARY CAUSE: Data Skew on Customer ID Dimension
+  - Customer 5678901 (Amazon Wholesale) submitted 3.2M orders on 2026-02-01
+  - This is 381x the normal daily average per customer
+  - Caused 32.8% of workload to be assigned to single thread
+  - Thread 0 overwhelmed while other threads idle
+
+SECONDARY CAUSE: Insufficient Temp Spool Space
+  - Aggregation operation requires sort of 9.8M records
+  - With data skew, Thread 0 needs 115 GB temporary space
+  - System allocated only 100 GB
+  - Cascading effect: memory pressure + disk pressure = deadlock
+
+TERTIARY CAUSE: No Adaptive Partitioning Strategy
+  - Graph uses naive partitioning on customer_id
+  - No detection/rebalancing for skewed dimensions
+  - Should detect > 25% skew and repartition
+
+CONTRIBUTING FACTORS:
+  - Customer ID 5678901 not flagged as high-volume account
+  - No pre-sorting or sampling strategy
+  - Thread pool not dynamically sized for skew
+  - Temp spool sizing based on average, not worst-case
+
+================================================================================
+IMPACT ANALYSIS
+================================================================================
+Job Status:                 FAILED (Exit Code: 128)
+SLA Breach:                 4h 45m 30s vs 3h SLA (158% of SLA)
+Data Loss:                  PARTIAL
+  - Successfully aggregated: 2,156,789 records
+  - Failed aggregation: 7,719,754 records (78.1%)
+Downstream Impact:         CRITICAL
+  - Daily sales metrics not available for reporting
+  - Dashboards showing stale data (1 day old)
+  - Finance reporting delayed by 1 day
+  - Customer: Downstream monthly_summary.mp cannot run
+System Impact:             MODERATE
+  - 100 GB temp storage still allocated (not freed)
+  - Partial files orphaned in /tmp/
+  - 8 threads killed (resource cleanup)
+  - Database locks held on 3 tables (not released until transaction timeout)
+
+================================================================================
+ERROR MESSAGE DETAILS
+================================================================================
+Error Code:                 MEMHP_DEADLOCK_128
+Error Category:             Resource Exhaustion + Synchronization Failure
+Error Description:          Memory Out of Bounds with Temporary Spill Failure
+Message:                    "Thread 0: Allocate(256MB) failed - no memory available.
+                             Thread 3: I/O wait timeout. Deadlock: 60s grace exceeded."
+
+Component:                  AggregateOp::agg_daily_by_customer
+Operation:                  GROUP BY aggregation with implicit sort
+Parallel Degree:            8 (unbalanced due to skew)
+Failed Thread:              0 (primary affected)
+Blocked Threads:            7 (secondary affected)
+
+Stack Trace:
+  at MemoryAllocator.allocate() [memalloc.cpp:456]
+  at SortBuffer.reserve() [sortbuf.cpp:892]
+  at AggregateOp.processGroup() [aggregate.cpp:2341]
+  at ExecutionThread.run() [thread.cpp:123]
+  [DEADLOCK_DETECTOR triggered at timeout]
+
+================================================================================
+RECOVERY ACTIONS TAKEN
+================================================================================
+[2026-02-01 03:41:55] INFO    - Initiating recovery sequence
+[2026-02-01 03:42:00] INFO    - Releasing memory locks (all threads)
+[2026-02-01 03:42:05] INFO    - Cleaning temp files: 234 files, 89.4 GB released
+[2026-02-01 03:42:15] INFO    - Rolling back incomplete database transactions
+[2026-02-01 03:42:25] INFO    - Updating job status to FAILED in metadata
+[2026-02-01 03:42:30] INFO    - Generating diagnostic bundle for analysis
+[2026-02-01 03:42:35] INFO    - Sending alert to Data Engineering team
+[2026-02-01 03:42:45] INFO    - Recovery completed
+
+Diagnostic Files Generated:
+  - Memory dump: /logs/debug/memory_dump_20260201_034245.bin (2.3 GB)
+  - Thread state: /logs/debug/thread_state_20260201_034245.txt
+  - Spill file inventory: /logs/debug/spill_inventory_20260201_034245.txt
+
+================================================================================
+RECOMMENDED REMEDIATION
+================================================================================
+
+IMMEDIATE ACTIONS (Critical Priority):
+  1. Increase temporary spool space from 100 GB to 250 GB
+     File: /config/etl_config.xml
+     Parameter: temp.spool.max_gb
+     Change: 100 -> 250
+     
+  2. Implement dynamic partitioning detection
+     File: graphs/daily_sales_aggregation.mp
+     Add: skew_detection_threshold = 25%
+          automatic_repartition = TRUE
+     
+  3. Pre-split high-volume customer IDs
+     File: /sql/partition_strategy.sql
+     Action: Create separate partition for customer_ids: [5678901, 5678902, ...]
+
+SHORT-TERM ACTIONS (This Week):
+  4. Implement adaptive thread pool sizing
+     Detect thread workload imbalance and reallocate
+     
+  5. Add memory monitoring and early spill warning
+     Alert when memory exceeds 85% (currently 96.9%)
+     
+  6. Update customer_enrichment.mp to flag bulk accounts
+     Tag customers with daily_volume > 100K as HIGH_VOLUME
+     Triggers special handling in downstream processes
+
+LONG-TERM ACTIONS (1-2 months):
+  7. Implement salting strategy for high-cardinality keys
+     Add random salt to customer_id for distribution
+     
+  8. Refactor aggregation logic to use stream aggregation
+     Reduce memory footprint for large datasets
+     
+  9. Implement tiered aggregation strategy
+     First pass: aggregate by customer_segment + product_category
+     Second pass: drill down to customer level only for non-skewed segments
+     
+ 10. Add predictive skew detection in metadata layer
+     Analyze historical data distribution
+     Flag potential skew before ETL execution
+
+================================================================================
+PERFORMANCE ANALYSIS
+================================================================================
+Actual vs Expected Performance:
+  Component                Expected      Actual        Status
+  FileInput                12m           12m 45s       ✓ Normal
+  JoinOp (product)         8m            12m 30s       ✗ SLOWER (+56%)
+  JoinOp (date)            3m            1m 10s        ✓ Faster
+  DerivationOp             6m            8m 30s        ✗ SLOWER (+42%)
+  AggregateOp              60m           FAILED        ✗ FAILED at 5m
+  Overall                  120m (SLA)    Failed        ✗ EXCEEDED SLA
+
+Throughput Analysis:
+  Phase 1 (Read): 190.4 MB/sec (expected: 200 MB/sec) ✓ Normal
+  Phase 2 (Join): 1,340 records/sec (expected: 2,100 records/sec) ✗ 36% slower
+  Phase 3 (Aggregate): Started but failed to complete
+
+Memory Profile:
+  Pre-aggregation: 2,340 MB (expected: 3,200 MB) ✓ Good
+  Start aggregation: 5,600 MB (expected: 4,000 MB) ✗ 40% Higher
+  Peak (Thread 0): 8,192 MB (limit) → allocation failure
+  Other threads: 2,100-4,500 MB (significant variance due to skew)
+
+Thread Utilization:
+  Thread 0: 98% CPU (saturated) - 3.2M records
+  Thread 1: 89% CPU (busy) - 1.6M records
+  Threads 2-7: 5-45% CPU (idle, waiting for Thread 0)
+  Average: 45% (low due to severe imbalance)
+  Ideal: 95-100% uniform across all threads
+
+================================================================================
+FAILURE TIMELINE
+================================================================================
+Time          Status    Event
+03:00:00      START     Job started
+03:12:45      PROGRESS  File read complete (9.8M records)
+03:26:50      PROGRESS  Enrichment complete
+03:35:25      PROGRESS  Aggregation started
+03:36:00      WARNING   Memory pressure, spilling to disk
+03:36:03      ALERT     Data skew detected (78.3% vs 25% threshold)
+03:40:15      WARNING   Temp spool at 89% capacity
+03:40:20      ERROR     Spill failure - insufficient temp storage
+03:40:25      ERROR     Thread 0 out of memory
+03:40:30      CRITICAL  Deadlock detected (Thread 0 vs Thread 3)
+03:41:30      FATAL     Deadlock timeout - aborting job
+03:41:55      RECOVERY  Graceful shutdown initiated
+03:45:30      END       Job termination complete
+
+Total Elapsed: 4h 45m 30s (SLA: 3h 00m) = 158% of SLA
+
+================================================================================
+NOTIFICATION LOG
+================================================================================
+[2026-02-01 03:42:35] ALERT sent to: data-eng-team@company.com
+Subject: URGENT: ETL Job Failed - daily_sales_aggregation (Data Skew)
+Priority: CRITICAL
+Severity: High (affects downstream reporting)
+
+[2026-02-01 03:42:40] ALERT sent to: ops-team@company.com
+Subject: Infrastructure: Temporary storage space issue
+Priority: High
+
+[2026-02-01 03:45:30] INCIDENT created: INC-2026-02-001 (Data Skew in Daily Aggregation)
+Assigned to: Lead Data Engineer
+SLA: 4 hours to resolution
+
+================================================================================
+END OF LOG
+================================================================================

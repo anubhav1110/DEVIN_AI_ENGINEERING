@@ -1,0 +1,520 @@
+//
+// DML Schema: orders.dml
+// Purpose: Define the logical schema for orders dataset
+// Version: 1.0
+// Last Modified: 2026-02-03
+// Storage Format: Parquet (HDFS) / Teradata (production)
+//
+
+DATASET orders {
+    
+    // Description: Core order transaction data from e-commerce platform
+    // Frequency: Real-time streaming, batch consolidation daily
+    // Retention: 7 years (compliance)
+    // Owner: Sales Data Team
+    
+    METADATA {
+        source_system: "ORDER_MANAGEMENT_SYSTEM",
+        target_database: "EDW",
+        target_table: "ORDERS_FACT",
+        data_classification: "INTERNAL",
+        pii_fields: ["customer_email_address"],
+        // Primary key for this dataset
+        primary_key: ["order_id"],
+        // Foreign keys for referential integrity
+        foreign_keys: [
+            { field: "customer_id", references_table: "CUSTOMER_DIM" },
+            { field: "product_id", references_table: "PRODUCT_DIM" },
+            { field: "order_date", references_table: "DATE_DIM" }
+        ],
+        // Unique constraints
+        unique_constraints: ["order_id", "order_reference_number"],
+        // Partitioning strategy
+        partition_strategy: "order_date RANGE PARTITION BY MONTH",
+        // Incremental load indicator
+        incremental_column: "process_date",
+        // Data quality rules
+        data_quality_rules: [
+            "order_amount > 0",
+            "order_date <= CURRENT_DATE",
+            "order_id IS NOT NULL"
+        ]
+    }
+    
+    // ========================================================================
+    // ORDER IDENTIFICATION FIELDS (PK/FK)
+    // ========================================================================
+    
+    FIELD order_id {
+        description: "Unique order identifier"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: NONE
+        constraints: PRIMARY_KEY, NOT_NULL
+        valid_range: "1 to 9999999999"
+        business_rule: "Assigned by OMS at order creation"
+        example_value: "123456789"
+    }
+    
+    FIELD order_reference_number {
+        description: "External order reference (e.g., PO number)"
+        datatype: STRING
+        nullable: TRUE
+        precision: N/A
+        char_length: 50
+        default_value: NULL
+        constraints: UNIQUE
+        valid_pattern: "^[A-Z0-9-]{1,50}$"
+        business_rule: "Optional external reference for reconciliation"
+        example_value: "PO-2026-001234"
+    }
+    
+    FIELD customer_id {
+        description: "Foreign key to customer dimension"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: NONE
+        constraints: FOREIGN_KEY, NOT_NULL
+        references: "CUSTOMER_DIM.customer_id"
+        valid_range: "1 to 9999999999"
+        business_rule: "Must exist in CUSTOMER_DIM"
+        example_value: "567890"
+    }
+    
+    FIELD product_id {
+        description: "Foreign key to product dimension"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: NONE
+        constraints: FOREIGN_KEY, NOT_NULL
+        references: "PRODUCT_DIM.product_id"
+        valid_range: "1 to 9999999999"
+        business_rule: "Must exist in PRODUCT_DIM"
+        example_value: "45678"
+    }
+    
+    // ========================================================================
+    // ORDER DATE/TIME FIELDS
+    // ========================================================================
+    
+    FIELD order_date {
+        description: "Date order was placed by customer"
+        datatype: DATE
+        nullable: FALSE
+        precision: N/A
+        char_length: N/A
+        default_value: CURRENT_DATE
+        constraints: NOT_NULL, FOREIGN_KEY
+        references: "DATE_DIM.calendar_date"
+        valid_range: "CURRENT_DATE - 10 years to CURRENT_DATE"
+        business_rule: "Cannot be in future, must be working day"
+        example_value: "2026-02-03"
+        format: "YYYY-MM-DD"
+    }
+    
+    FIELD order_time {
+        description: "Time order was placed (UTC)"
+        datatype: TIME
+        nullable: TRUE
+        precision: N/A
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        valid_range: "00:00:00 to 23:59:59"
+        business_rule: "Optional, stored as UTC"
+        example_value: "14:32:45"
+        format: "HH24:MI:SS"
+    }
+    
+    FIELD order_datetime {
+        description: "Full timestamp of order creation"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        valid_range: "Past 10 years"
+        business_rule: "System-generated, represents order creation moment"
+        example_value: "2026-02-03 14:32:45.123456"
+        timezone: "UTC"
+    }
+    
+    FIELD ship_date {
+        description: "Scheduled or actual ship date"
+        datatype: DATE
+        nullable: TRUE
+        precision: N/A
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        valid_range: "order_date to order_date + 365"
+        business_rule: "Must be >= order_date, NULL if not yet shipped"
+        example_value: "2026-02-05"
+    }
+    
+    FIELD delivery_date {
+        description: "Actual delivery date to customer"
+        datatype: DATE
+        nullable: TRUE
+        precision: N/A
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        valid_range: "order_date to order_date + 730"
+        business_rule: "Must be NULL, on_time_flag = 0, or actual date"
+        example_value: "2026-02-08"
+    }
+    
+    // ========================================================================
+    // ORDER AMOUNT/FINANCIAL FIELDS
+    // ========================================================================
+    
+    FIELD order_quantity {
+        description: "Number of units ordered"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: 1
+        constraints: NOT_NULL, CHECK
+        check_condition: "order_quantity > 0"
+        valid_range: "1 to 999999"
+        business_rule: "Must be positive integer"
+        example_value: "10"
+    }
+    
+    FIELD unit_price {
+        description: "Price per unit at time of order"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: NONE
+        constraints: NOT_NULL, CHECK
+        check_condition: "unit_price > 0"
+        valid_range: "0.01 to 999999999.99"
+        business_rule: "Must match product catalog price for date"
+        example_value: "99.99"
+        currency: "USD"
+    }
+    
+    FIELD order_amount {
+        description: "Total order value (quantity * unit_price)"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: NONE
+        constraints: NOT_NULL, CHECK
+        check_condition: "order_amount > 0"
+        valid_range: "0.01 to 999999999.99"
+        business_rule: "Pre-discount, pre-tax, before shipping"
+        example_value: "999.90"
+        currency: "USD"
+    }
+    
+    FIELD discount_amount {
+        description: "Total discount applied to order"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "discount_amount >= 0"
+        valid_range: "0.00 to order_amount"
+        business_rule: "Cannot exceed order amount"
+        example_value: "99.99"
+        currency: "USD"
+    }
+    
+    FIELD discount_percentage {
+        description: "Discount percentage applied"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "discount_percentage >= 0 AND discount_percentage <= 100"
+        valid_range: "0.00 to 100.00"
+        business_rule: "Used for promotional analysis"
+        example_value: "10.00"
+    }
+    
+    FIELD shipping_cost {
+        description: "Shipping/handling charges"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "shipping_cost >= 0"
+        valid_range: "0.00 to 99999.99"
+        business_rule: "Added to subtotal for total"
+        example_value: "9.99"
+        currency: "USD"
+    }
+    
+    FIELD tax_amount {
+        description: "Sales tax/VAT amount calculated"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "tax_amount >= 0"
+        valid_range: "0.00 to 999999999.99"
+        business_rule: "Calculated based on ship_to location and tax rules"
+        example_value: "79.99"
+        currency: "USD"
+    }
+    
+    FIELD order_total_amount {
+        description: "Final total: order_amount - discount + shipping + tax"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: NONE
+        constraints: NOT_NULL, CHECK
+        check_condition: "order_total_amount > 0"
+        valid_range: "0.01 to 999999999.99"
+        business_rule: "Amount customer actually pays"
+        example_value: "1089.89"
+        currency: "USD"
+    }
+    
+    FIELD currency {
+        description: "ISO 4217 currency code"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 3
+        default_value: "USD"
+        constraints: NOT_NULL, CHECK
+        check_condition: "currency IN ('USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR')"
+        valid_values: ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "INR"]
+        business_rule: "Must be valid ISO code"
+        example_value: "USD"
+    }
+    
+    FIELD exchange_rate {
+        description: "Exchange rate to USD if foreign currency"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 10
+        scale: 6
+        char_length: N/A
+        default_value: 1.000000
+        constraints: CHECK
+        check_condition: "exchange_rate > 0"
+        valid_range: "0.000001 to 999.999999"
+        business_rule: "Used for cross-currency reporting"
+        example_value: "0.920000"
+    }
+    
+    // ========================================================================
+    // PAYMENT FIELDS
+    // ========================================================================
+    
+    FIELD payment_method {
+        description: "Method of payment used"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 20
+        default_value: NONE
+        constraints: NOT_NULL, CHECK
+        check_condition: "payment_method IN ('CREDIT_CARD', 'DEBIT_CARD', 'BANK_TRANSFER', 'PAYPAL', 'CHECK', 'WIRE')"
+        valid_values: ["CREDIT_CARD", "DEBIT_CARD", "BANK_TRANSFER", "PAYPAL", "CHECK", "WIRE"]
+        business_rule: "Controls payment processing workflow"
+        example_value: "CREDIT_CARD"
+    }
+    
+    FIELD payment_status {
+        description: "Current payment processing status"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 20
+        default_value: "PENDING"
+        constraints: NOT_NULL, CHECK
+        check_condition: "payment_status IN ('PENDING', 'AUTHORIZED', 'CAPTURED', 'FAILED', 'CANCELLED', 'REFUNDED')"
+        valid_values: ["PENDING", "AUTHORIZED", "CAPTURED", "FAILED", "CANCELLED", "REFUNDED"]
+        business_rule: "Drives accounts receivable aging"
+        example_value: "CAPTURED"
+    }
+    
+    FIELD payment_date {
+        description: "Date payment was received/processed"
+        datatype: DATE
+        nullable: TRUE
+        precision: N/A
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        valid_range: "order_date to order_date + 90"
+        business_rule: "NULL if payment not yet received"
+        example_value: "2026-02-04"
+    }
+    
+    // ========================================================================
+    // ORDER STATUS FIELDS
+    // ========================================================================
+    
+    FIELD order_status {
+        description: "Current fulfillment status"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 20
+        default_value: "RECEIVED"
+        constraints: NOT_NULL, CHECK
+        check_condition: "order_status IN ('RECEIVED', 'PROCESSING', 'PICKED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED')"
+        valid_values: ["RECEIVED", "PROCESSING", "PICKED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"]
+        business_rule: "State machine control"
+        example_value: "SHIPPED"
+    }
+    
+    FIELD return_status {
+        description: "Return/RMA status if applicable"
+        datatype: STRING
+        nullable: TRUE
+        precision: N/A
+        char_length: 20
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "return_status IN ('NOT_RETURNED', 'PENDING_RETURN', 'RETURNED', 'RMA_APPROVED', 'RMA_DENIED')"
+        valid_values: ["NOT_RETURNED", "PENDING_RETURN", "RETURNED", "RMA_APPROVED", "RMA_DENIED"]
+        business_rule: "Tracks returns and credits"
+        example_value: "NOT_RETURNED"
+    }
+    
+    FIELD is_priority_order {
+        description: "Flag indicating expedited/priority processing"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 1
+        default_value: "N"
+        constraints: NOT_NULL, CHECK
+        check_condition: "is_priority_order IN ('Y', 'N')"
+        valid_values: ["Y", "N"]
+        business_rule: "Controls SLA and routing"
+        example_value: "N"
+    }
+    
+    FIELD on_time_delivery_flag {
+        description: "Was order delivered by SLA date?"
+        datatype: STRING
+        nullable: TRUE
+        precision: N/A
+        char_length: 1
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "on_time_delivery_flag IN ('Y', 'N')"
+        valid_values: ["Y", "N"]
+        business_rule: "KPI for service level"
+        example_value: "Y"
+    }
+    
+    // ========================================================================
+    // OPERATIONAL/ADMINISTRATIVE FIELDS
+    // ========================================================================
+    
+    FIELD source_system {
+        description: "System originating the order"
+        datatype: STRING
+        nullable: FALSE
+        precision: N/A
+        char_length: 50
+        default_value: "ONLINE"
+        constraints: NOT_NULL, CHECK
+        check_condition: "source_system IN ('ONLINE', 'PHONE', 'RETAIL', 'EDI', 'MARKETPLACE')"
+        valid_values: ["ONLINE", "PHONE", "RETAIL", "EDI", "MARKETPLACE"]
+        business_rule: "Used for channel attribution"
+        example_value: "ONLINE"
+    }
+    
+    FIELD warehouse_id {
+        description: "Fulfillment warehouse assigned to order"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 5
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        valid_range: "1 to 99999"
+        business_rule: "Assigned during fulfillment planning"
+        example_value: "3"
+    }
+    
+    FIELD created_date {
+        description: "Record creation timestamp (DW load date)"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        business_rule: "Audit field, automatically populated"
+        example_value: "2026-02-03 10:15:30.456789"
+    }
+    
+    FIELD modified_date {
+        description: "Last record modification timestamp"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        business_rule: "Updated on any field change"
+        example_value: "2026-02-03 14:22:10.123456"
+    }
+    
+    FIELD process_date {
+        description: "ETL process date (used for SCD)"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        business_rule: "Partition key for incremental loads"
+        example_value: "2026-02-03 18:45:00.000000"
+    }
+    
+    FIELD data_quality_score {
+        description: "Quality score 0-100 based on field completeness"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "data_quality_score >= 0 AND data_quality_score <= 100"
+        valid_range: "0.00 to 100.00"
+        business_rule: "Calculated during validation"
+        example_value: "95.50"
+    }
+    
+}

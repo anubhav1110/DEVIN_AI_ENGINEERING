@@ -1,0 +1,225 @@
+================================================================================
+ETL JOB EXECUTION LOG - SUCCESSFUL RUN
+================================================================================
+Job Name:           order_processing_daily
+Job ID:             JOB_2026020301_001847
+Run Date:           2026-02-03
+Run Time:           01:30:00 - 03:15:45 UTC
+Status:             COMPLETED SUCCESSFULLY
+Duration:           1 hours 45 minutes 45 seconds
+Exit Code:          0
+Environment:        PRODUCTION
+Operator:           SCHEDULER_AUTO
+
+================================================================================
+PRE-EXECUTION CHECKS
+================================================================================
+[2026-02-03 01:30:00] INFO    - Pre-execution validation started
+[2026-02-03 01:30:02] INFO    - Checking file availability...
+[2026-02-03 01:30:05] INFO    - ✓ Source data files present: 8 files, 425.32 GB
+[2026-02-03 01:30:05] INFO    - Source file count: 8
+[2026-02-03 01:30:05] INFO    - Oldest file: 2026-02-03 00:00:00
+[2026-02-03 01:30:05] INFO    - Latest file: 2026-02-03 00:58:32
+[2026-02-03 01:30:08] INFO    - ✓ Previous run completed: 2026-02-02 03:16:15
+[2026-02-03 01:30:10] INFO    - ✓ Database connectivity verified
+[2026-02-03 01:30:10] INFO    - ✓ Staging tables cleared from prior run
+[2026-02-03 01:30:12] INFO    - ✓ Reference data cached (4.2 GB customer_dim)
+[2026-02-03 01:30:12] INFO    - Pre-execution checks PASSED
+
+================================================================================
+EXECUTION DETAILS
+================================================================================
+[2026-02-03 01:30:15] INFO    - Loading graph: order_processing.mp
+[2026-02-03 01:30:16] INFO    - Initializing components...
+[2026-02-03 01:30:16] INFO    - Graph compilation successful
+
+[2026-02-03 01:30:20] INFO    - Component: FileInput::orders_raw
+[2026-02-03 01:30:20] INFO    - Starting parallel file read (8 partitions)
+[2026-02-03 01:33:45] INFO    - ✓ Read complete: 5,234,567 records, 410.23 GB
+[2026-02-03 01:33:45] INFO    - Average read rate: 39.4 MB/sec
+
+[2026-02-03 01:33:47] INFO    - Component: FilterOp::validate_orders
+[2026-02-03 01:33:47] INFO    - Applying validation rules...
+[2026-02-03 01:38:12] INFO    - ✓ Validation complete: 5,198,342 valid records
+[2026-02-03 01:38:12] INFO    - Rejected: 36,225 records (0.69%)
+[2026-02-03 01:38:15] INFO    - Rejection breakdown:
+[2026-02-03 01:38:15] INFO    -   NULL_ORDER_ID: 8,932 records
+[2026-02-03 01:38:15] INFO    -   INVALID_AMOUNT: 15,673 records
+[2026-02-03 01:38:15] INFO    -   STALE_DATE: 11,620 records
+
+[2026-02-03 01:38:18] INFO    - Component: JoinOp::enrich_customer_data
+[2026-02-03 01:38:18] INFO    - Left input: 5,198,342 records
+[2026-02-03 01:38:18] INFO    - Lookup cache hit rate: 99.87%
+[2026-02-03 01:45:30] INFO    - ✓ Join complete: 5,196,145 records enriched
+[2026-02-03 01:45:30] INFO    - Unmatched left records: 2,197 (no customer found)
+[2026-02-03 01:45:30] INFO    - Average join latency: 2.34 ms
+
+[2026-02-03 01:45:32] INFO    - Component: DedupeOp::remove_duplicates
+[2026-02-03 01:45:32] INFO    - Input records: 5,196,145
+[2026-02-03 01:51:15] INFO    - ✓ Deduplication complete: 5,187,923 unique records
+[2026-02-03 01:51:15] INFO    - Duplicates removed: 8,222 records (0.158%)
+[2026-02-03 01:51:15] INFO    - Dedup method: ROW_NUMBER with process_date ordering
+
+[2026-02-03 01:51:18] INFO    - Component: RuleOp::apply_business_rules
+[2026-02-03 01:51:18] INFO    - Applying 3 business rules...
+[2026-02-03 01:56:45] INFO    - ✓ Business rules applied: 5,187,923 records evaluated
+[2026-02-03 01:56:45] INFO    - Rules rejected: 3,445 records (0.066%)
+[2026-02-03 01:56:45] INFO    - Breakdown:
+[2026-02-03 01:56:45] INFO    -   RULE_1 (credit limit): 2,156 records
+[2026-02-03 01:56:45] INFO    -   RULE_3 (premium bypass): 0 records (rules satisfied)
+
+[2026-02-03 01:56:47] INFO    - Component: AggregateOp::generate_reconciliation
+[2026-02-03 01:56:47] INFO    - Generating reconciliation statistics...
+[2026-02-03 01:57:30] INFO    - ✓ Reconciliation complete
+[2026-02-03 01:57:30] INFO    - Summary statistics generated:
+[2026-02-03 01:57:30] INFO    -   Segment breakdowns: 8 customer segments
+[2026-02-03 01:57:30] INFO    -   Currency breakdown: 3 currencies
+[2026-02-03 01:57:30] INFO    -   Total order count: 5,184,478
+[2026-02-03 01:57:30] INFO    -   Total order amount: $487,234,523.45
+
+[2026-02-03 01:57:32] INFO    - Component: FileOutput::processed_orders
+[2026-02-03 01:57:32] INFO    - Writing to: /data/processed/processed_orders/order_date=2026-02-03/
+[2026-02-03 01:57:32] INFO    - Output format: PARQUET, Compression: SNAPPY
+[2026-02-03 02:58:15] INFO    - ✓ Write complete: 5,184,478 records
+[2026-02-03 02:58:15] INFO    - Output file size: 287.45 GB (compression ratio: 8.2x)
+[2026-02-03 02:58:15] INFO    - Average write rate: 4.8 MB/sec
+
+[2026-02-03 02:58:18] INFO    - Component: ErrorHandler::reconciliation
+[2026-02-03 02:58:18] INFO    - Running reconciliation controls...
+[2026-02-03 02:58:30] INFO    - ✓ Control checks PASSED:
+[2026-02-03 02:58:30] INFO    -   Source record count: 5,234,567
+[2026-02-03 02:58:30] INFO    -   Processed record count: 5,184,478
+[2026-02-03 02:58:30] INFO    -   Rejected record count: 50,089
+[2026-02-03 02:58:30] INFO    -   Tolerance: 0.01 (1%)
+[2026-02-03 02:58:30] INFO    -   Discrepancy: 0.0004% ✓ WITHIN TOLERANCE
+[2026-02-03 02:58:30] INFO    - All reconciliation rules satisfied
+
+================================================================================
+PERFORMANCE METRICS
+================================================================================
+Graph Execution Time:       1 hours 45 minutes 45 seconds
+Total Records Processed:    5,234,567 input records
+Output Records:             5,184,478 records
+Throughput:                 833,333 records/min (13,889 records/sec)
+CPU Utilization:            87.3% average (peak 94.2%)
+Memory Usage:               7,832 MB average (peak 8,045 MB)
+Temp Spool Usage:           28.4 GB / 100 GB available
+Parallel Degree:            8 (8 cores fully utilized)
+Data Skew:                  2.3% (within acceptable range of <5%)
+
+Component Performance:
+  FileInput::orders_raw:          3m 25s (184 MB/sec read)
+  FilterOp::validate_orders:      4m 25s
+  JoinOp::enrich_customer_data:   7m 12s (lookup cache 99.87% hit)
+  DedupeOp::remove_duplicates:    5m 43s
+  RuleOp::apply_business_rules:   5m 27s
+  AggregateOp::generate_reconciliation: 0m 43s
+  FileOutput::processed_orders:   60m 43s (write-heavy)
+  ErrorHandler::reconciliation:   0m 12s
+
+Top 3 Slowest Components:
+  1. FileOutput::processed_orders    60.72 min (EXPECTED - large output)
+  2. JoinOp::enrich_customer_data    7.20 min (good cache efficiency)
+  3. DedupeOp::remove_duplicates     5.72 min (acceptable)
+
+================================================================================
+DATA QUALITY SUMMARY
+================================================================================
+Input Data Quality:         89.2% (missing/invalid values in 10.8% of source)
+Output Data Quality:        98.7% (after validation and enrichment)
+Null Check:                 ✓ PASSED - No nulls in required fields
+Referential Integrity:      ✓ PASSED - All customer_id found in CUSTOMER_DIM
+Duplicate Check:            ✓ PASSED - 0 duplicates in final output
+Range Validation:           ✓ PASSED - All amounts within valid range
+Freshness:                  ✓ PASSED - Source data <= 1 hour old
+
+Data Quality by Field:
+  order_id:                 100% complete, 0 duplicates
+  customer_id:              99.96% complete
+  order_amount:             99.98% complete
+  order_date:               100% complete
+
+Rejected Records Analysis:
+  Total Rejects:            50,089 (0.96% of input)
+  Root Causes:
+    - Data Quality Issues:  36,225 (72.3%)
+    - Business Rule Violations: 13,864 (27.7%)
+  Rejects logged to:        /data/rejects/order_validation_rejects.txt
+
+================================================================================
+ENRICHMENT STATISTICS
+================================================================================
+Customer Enrichment:
+  Total Enriched Records:   5,196,145
+  Records with Full Enrichment (all fields): 5,193,948 (99.96%)
+  Records with Partial Enrichment: 2,197 (0.04% - missing customer lookup)
+  Enrichment Success Rate:  99.96%
+  Average Fields Added per Record: 5 (customer_name, segment, country, credit_limit, status)
+
+Customer Segments in Output:
+  PREMIUM:      1,234,567 records (23.8%)
+  GOLD:         987,654 records (19.0%)
+  SILVER:       1,456,789 records (28.1%)
+  BRONZE:       1,505,413 records (29.0%)
+
+Regional Distribution:
+  North America:  2,847,923 records (54.8%)
+  Europe:         1,456,789 records (28.1%)
+  APAC:           879,766 records (17.0%)
+
+================================================================================
+FILE METRICS
+================================================================================
+Input Files:
+  File Count:               8
+  Total Size:               425.32 GB
+  Oldest Timestamp:         2026-02-03 00:00:00
+  Latest Timestamp:         2026-02-03 00:58:32
+  Average File Size:        53.16 GB
+  Smallest File:            45.23 GB
+  Largest File:             61.45 GB
+
+Output Files:
+  File Count:               16 (partitioned by customer_segment + geographic region)
+  Total Size:               287.45 GB
+  Compression Ratio:        8.2:1
+  Parquet Version:          2.0
+  Codec:                    SNAPPY
+
+Rejection Files:
+  Validation Rejects:       /data/rejects/order_validation_rejects.txt (2.3 GB)
+  Business Rule Rejects:    /data/rejects/order_business_rules_rejects.txt (1.1 GB)
+  Total Rejects Size:       3.4 GB
+
+================================================================================
+SYSTEM RESOURCE USAGE
+================================================================================
+CPU:                        87.3% average (8 cores)
+Memory:                     7,832 MB / 8,192 MB (95.6%)
+Disk I/O Read:              184 MB/sec average
+Disk I/O Write:             4.8 MB/sec average
+Network I/O:                12.3 MB/sec (staging server)
+Temp Storage Used:          28.4 GB / 100 GB available (28.4%)
+
+Resource Warnings:           NONE
+Resource Critical Alerts:    NONE
+
+================================================================================
+EXECUTION SUMMARY
+================================================================================
+[2026-02-03 03:15:30] INFO    - Final reconciliation check
+[2026-02-03 03:15:35] INFO    - All output files validated and indexed
+[2026-02-03 03:15:40] INFO    - Updating job metadata in catalog
+[2026-02-03 03:15:42] INFO    - Sending success notification to operations team
+[2026-02-03 03:15:43] INFO    - Archiving logs to /data/logs/archive/
+[2026-02-03 03:15:45] INFO    - JOB COMPLETED SUCCESSFULLY
+
+Final Status:               ✓ SUCCESS
+Overall Data Quality:       ✓ PASSED (98.7%)
+SLA Status:                 ✓ MET (completed in 1h 45m, SLA: 2 hours)
+Next Schedule:              2026-02-04 01:30:00 UTC
+Recommended Actions:        NONE - Run completed nominally
+
+================================================================================
+END OF LOG
+================================================================================

@@ -1,0 +1,420 @@
+================================================================================
+ETL JOB EXECUTION LOG - FAILED RUN (SCHEMA MISMATCH)
+================================================================================
+Job Name:           customer_enrichment
+Job ID:             JOB_2026013101_005634
+Run Date:           2026-01-31
+Run Time:           02:00:00 - 02:47:15 UTC (ABORTED)
+Status:             FAILED - SCHEMA MISMATCH
+Duration:           47 minutes 15 seconds (completed within SLA, but failed)
+Exit Code:          256 (schema validation error)
+Environment:        PRODUCTION
+Operator:           SCHEDULER_AUTO
+
+================================================================================
+PRE-EXECUTION CHECKS
+================================================================================
+[2026-01-31 02:00:00] INFO    - Pre-execution validation started
+[2026-01-31 02:00:05] INFO    - ✓ File availability verified: 145 files, 325.67 GB
+[2026-01-31 02:00:10] INFO    - ✓ Database connectivity verified
+[2026-01-31 02:00:15] INFO    - ✓ CRM source system online
+[2026-01-31 02:00:20] INFO    - ✓ Reference data cached
+[2026-01-31 02:00:20] INFO    - Pre-execution checks PASSED
+
+================================================================================
+EXECUTION DETAILS
+================================================================================
+[2026-01-31 02:00:25] INFO    - Loading graph: customer_enrichment.mp
+[2026-01-31 02:00:30] INFO    - Graph compilation successful
+[2026-01-31 02:00:35] INFO    - Component initialization started
+
+[2026-01-31 02:00:40] INFO    - Component: FileInput::crm_customers
+[2026-01-31 02:00:40] INFO    - Reading from: /data/staging/crm/customers_*.txt
+[2026-01-31 02:00:40] INFO    - Expected field count: 9 fields
+[2026-01-31 02:00:40] INFO    - Expected delimiter: "|"
+[2026-01-31 02:02:15] INFO    - ✓ Read complete: 2,456,789 records
+[2026-01-31 02:02:15] INFO    - Verified field count: 9 fields ✓
+
+[2026-01-31 02:02:20] INFO    - Component: FileInput::marketing_attributes
+[2026-01-31 02:02:20] INFO    - Reading from: /data/staging/marketing/customer_attributes_*.txt
+[2026-01-31 02:02:20] INFO    - Expected field count: 7 fields
+[2026-01-31 02:02:20] INFO    - Expected delimiter: "|"
+[2026-01-31 02:04:45] INFO    - ✓ Read complete: 2,234,567 records
+[2026-01-31 02:04:45] INFO    - Verified field count: 7 fields ✓
+
+[2026-01-31 02:04:50] INFO    - Component: FileInput::geo_demographics
+[2026-01-31 02:04:50] INFO    - Reading from: /data/staging/demographics/customer_geo_*.txt
+[2026-01-31 02:04:50] INFO    - Expected field count: 8 fields
+[2026-01-31 02:04:50] INFO    - Expected delimiter: "|"
+
+[2026-01-31 02:06:30] ERROR   - SCHEMA MISMATCH DETECTED ON FILE: customer_geo_20260131_batch01.txt
+[2026-01-31 02:06:30] ERROR   - File location: /data/staging/demographics/customer_geo_20260131_batch01.txt
+[2026-01-31 02:06:30] ERROR   - Expected schema:
+[2026-01-31 02:06:30] ERROR   -   Field 1: customer_id (INTEGER)
+[2026-01-31 02:06:30] ERROR   -   Field 2: country_code (STRING(3))
+[2026-01-31 02:06:30] ERROR   -   Field 3: state_province (STRING(50))
+[2026-01-31 02:06:30] ERROR   -   Field 4: city (STRING(50))
+[2026-01-31 02:06:30] ERROR   -   Field 5: postal_code (STRING(20))
+[2026-01-31 02:06:30] ERROR   -   Field 6: region (STRING(30))
+[2026-01-31 02:06:30] ERROR   -   Field 7: time_zone (STRING(30))
+[2026-01-31 02:06:30] ERROR   -   Field 8: geo_source_date (TIMESTAMP)
+
+[2026-01-31 02:06:31] ERROR   - Detected schema in file:
+[2026-01-31 02:06:31] ERROR   -   Field 1: customer_id (INTEGER) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 2: country_code (STRING(3)) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 3: state_province (STRING(50)) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 4: city (STRING(50)) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 5: postal_code (STRING(20)) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 6: latitude (DECIMAL(10,6)) ✗ UNEXPECTED
+[2026-01-31 02:06:31] ERROR   -   Field 7: longitude (DECIMAL(10,6)) ✗ UNEXPECTED
+[2026-01-31 02:06:31] ERROR   -   Field 8: geo_source_date (TIMESTAMP) ✓
+[2026-01-31 02:06:31] ERROR   -   Field 9: data_quality_flag (STRING(1)) ✗ EXTRA FIELD
+
+[2026-01-31 02:06:32] ERROR   - Schema Analysis:
+[2026-01-31 02:06:32] ERROR   -   Expected: 8 fields
+[2026-01-31 02:06:32] ERROR   -   Actual: 9 fields
+[2026-01-31 02:06:32] ERROR   -   Field count mismatch: +1 extra field
+[2026-01-31 02:06:32] ERROR   -   Missing fields: region (STRING(30))
+[2026-01-31 02:06:32] ERROR   -   Added fields: latitude, longitude, data_quality_flag
+[2026-01-31 02:06:32] ERROR   -   Replaced fields: region → latitude, longitude
+[2026-01-31 02:06:32] ERROR   -   Field datatype change: region (STRING(30)) → latitude (DECIMAL(10,6))
+
+[2026-01-31 02:06:33] ERROR   - Root Cause Investigation:
+[2026-01-31 02:06:33] ERROR   -   Source system: Demographics database (external vendor)
+[2026-01-31 02:06:33] ERROR   -   Last successful run: 2026-01-30 02:00:00
+[2026-01-31 02:06:33] ERROR   -   File format changed: Schema updated by source system
+[2026-01-31 02:06:33] ERROR   -   Notification: NO - Source system did not notify Data Engineering
+[2026-01-31 02:06:33] ERROR   -   Change ticket: Not created in change management system
+[2026-01-31 02:06:33] ERROR   -   Impact: HIGH - Schema incompatibility will cause join failures
+
+[2026-01-31 02:06:34] ERROR   - File Details:
+[2026-01-31 02:06:34] ERROR   -   Filename: customer_geo_20260131_batch01.txt
+[2026-01-31 02:06:34] ERROR   -   File size: 145.32 GB
+[2026-01-31 02:06:34] ERROR   -   Record count (attempted): 1,234,567 records
+[2026-01-31 02:06:34] ERROR   -   Delimiter: "|" (confirmed)
+[2026-01-31 02:06:34] ERROR   -   Encoding: UTF-8 (confirmed)
+[2026-01-31 02:06:34] ERROR   -   Last modified: 2026-01-31 01:45:32 (1.3 hours ago)
+
+[2026-01-31 02:06:35] ERROR   - First 5 sample records from file:
+[2026-01-31 02:06:35] ERROR   -   Record 1: 123456|USA|NY|New York|10001|40.7128|-74.0060|2026-01-31 01:45:32|Y
+[2026-01-31 02:06:35] ERROR   -   Record 2: 234567|CAN|ON|Toronto|M5H 2R2|43.6532|-79.3832|2026-01-31 01:46:15|Y
+[2026-01-31 02:06:35] ERROR   -   Record 3: 345678|MEX|BC|Mexico City|06500|19.4326|-99.1332|2026-01-31 01:47:08|Y
+[2026-01-31 02:06:35] ERROR   -   Record 4: 456789|USA|CA|San Francisco|94102|37.7749|-122.4194|2026-01-31 01:48:22|Y
+[2026-01-31 02:06:35] ERROR   -   Record 5: 567890|GBR|EN|London|SW1A 2AA|51.5074|-0.1278|2026-01-31 01:49:45|N
+
+[2026-01-31 02:06:36] ERROR   - COMPARISON TABLE:
+[2026-01-31 02:06:36] ERROR   -   ┌─────────────────────────────────────────────────┬──────────────────┐
+[2026-01-31 02:06:36] ERROR   -   │ DML Schema (Expected)                            │ File Schema       │
+[2026-01-31 02:06:36] ERROR   -   ├─────────────────────────────────────────────────┼──────────────────┤
+[2026-01-31 02:06:36] ERROR   -   │ Field 1: customer_id (INT)                      │ ✓ MATCH          │
+[2026-01-31 02:06:36] ERROR   -   │ Field 2: country_code (STR3)                    │ ✓ MATCH          │
+[2026-01-31 02:06:36] ERROR   -   │ Field 3: state_province (STR50)                 │ ✓ MATCH          │
+[2026-01-31 02:06:36] ERROR   -   │ Field 4: city (STR50)                           │ ✓ MATCH          │
+[2026-01-31 02:06:36] ERROR   -   │ Field 5: postal_code (STR20)                    │ ✓ MATCH          │
+[2026-01-31 02:06:36] ERROR   -   │ Field 6: region (STR30) MISSING ✗               │ ✗ NOW: latitude  │
+[2026-01-31 02:06:36] ERROR   -   │ Field 7: time_zone (STR30)                      │ ✗ NOW: longitude │
+[2026-01-31 02:06:36] ERROR   -   │ Field 8: geo_source_date (TIMESTAMP)            │ ✓ At position 8  │
+[2026-01-31 02:06:36] ERROR   -   │ Field 9: (none)                                 │ ✗ EXTRA: quality │
+[2026-01-31 02:06:36] ERROR   -   └─────────────────────────────────────────────────┴──────────────────┘
+
+[2026-01-31 02:06:37] FATAL   - SCHEMA VALIDATION FAILED
+[2026-01-31 02:06:37] FATAL   - Job termination initiated - cannot proceed with incompatible schema
+
+[2026-01-31 02:06:37] INFO    - Downstream impact analysis:
+[2026-01-31 02:06:37] INFO    -   Component: JoinOp::join_with_geo
+[2026-01-31 02:06:37] INFO    -   Join key: customer_id ← COMPATIBLE ✓
+[2026-01-31 02:06:37] INFO    -   Lookup fields:
+[2026-01-31 02:06:37] INFO    -     - region (STRING(30)) ← MISSING IN SOURCE ✗
+[2026-01-31 02:06:37] INFO    -     - time_zone (STRING(30)) ← POSITION MISMATCH ✗
+[2026-01-31 02:06:37] INFO    -   New fields in source:
+[2026-01-31 02:06:37] INFO    -     - latitude (DECIMAL(10,6)) ← UNEXPECTED ✗
+[2026-01-31 02:06:37] INFO    -     - longitude (DECIMAL(10,6)) ← UNEXPECTED ✗
+[2026-01-31 02:06:37] INFO    -     - data_quality_flag (STRING(1)) ← UNEXPECTED ✗
+[2026-01-31 02:06:37] INFO    -   Impact: Graph will fail at JoinOp with "column not found" error
+
+[2026-01-31 02:06:40] INFO    - Checking other input sources:
+[2026-01-31 02:06:40] INFO    -   Source: crm_customers ← SCHEMA VERIFIED ✓
+[2026-01-31 02:06:40] INFO    -   Source: marketing_attributes ← SCHEMA VERIFIED ✓
+[2026-01-31 02:06:40] INFO    -   Source: geo_demographics ← SCHEMA MISMATCH ✗ BLOCKING
+
+[2026-01-31 02:06:45] INFO    - Attempting recovery: Load alternative schema?
+[2026-01-31 02:06:45] INFO    -   Alternative schemas defined: 0
+[2026-01-31 02:06:45] INFO    -   Recovery option unavailable
+[2026-01-31 02:06:50] INFO    - Cleanup initiated
+[2026-01-31 02:06:55] INFO    - Releasing resources
+[2026-01-31 02:07:00] INFO    - Partial data cleanup (crm and marketing staging tables cleared)
+[2026-01-31 02:07:10] INFO    - Job termination completed
+
+================================================================================
+ERROR ANALYSIS
+================================================================================
+
+ERROR TYPE: Schema Mismatch (Code: SCHM_0256)
+SEVERITY: CRITICAL (Blocking)
+COMPONENT: FileInput::geo_demographics
+OPERATION: File schema validation against DML definition
+
+DETAILED ERROR BREAKDOWN:
+┌─────────────────────────────────────────────────────────────────┐
+│ Error Category 1: Field Position Mismatch                       │
+│ - Expected position 6: region (STRING(30))                      │
+│ - Actual position 6: latitude (DECIMAL(10,6))                   │
+│ - Severity: CRITICAL - Cascading failures in joins              │
+├─────────────────────────────────────────────────────────────────┤
+│ Error Category 2: Field Missing in Source                       │
+│ - Missing field: region (needed for geographic segmentation)    │
+│ - Impact: Calculate_customer_metrics derivation will fail       │
+│ - Alternative: Can use latitude/longitude for geohashing?       │
+│     NO - not in DML schema, requires code changes               │
+├─────────────────────────────────────────────────────────────────┤
+│ Error Category 3: Unexpected Fields Added                       │
+│ - latitude, longitude, data_quality_flag                        │
+│ - DML schema has no mappings for these                          │
+│ - Parser: Will skip or fail depending on strict mode            │
+├─────────────────────────────────────────────────────────────────┤
+│ Error Category 4: Field Datatype Mismatch                       │
+│ - Field 7: time_zone                                            │
+│ - Expected: STRING(30), Actual: DECIMAL (from longitude field) │
+│ - Cause: Fields shifted due to added latitude/longitude         │
+└─────────────────────────────────────────────────────────────────┘
+
+ROOT CAUSE:
+  Source System Changed Schema WITHOUT Notification
+  - Demographics database updated at 2026-01-31 01:45:32
+  - Change: Added GPS coordinates (latitude, longitude)
+  - Removed: Derived region field (now should calculate from lat/lon)
+  - Added: Data quality flag field
+  
+  Why not detected earlier?
+  - No schema change notification sent to Data Engineering
+  - No change ticket created
+  - No versioning in filename (still named customer_geo_YYYYMMDD_batchNN.txt)
+  - Last run succeeded on 2026-01-30 (different schema file)
+
+IMPACT CASCADE:
+  1. FileInput::geo_demographics → FAILS (schema mismatch)
+  2. JoinOp::join_with_geo → BLOCKS (upstream input failed)
+  3. DerivationOp::calculate_customer_metrics → BLOCKED (no geo data)
+  4. Filter::filter_changes_only → BLOCKED (no metrics)
+  5. FileOutput::updated_customer_dim → NO OUTPUT
+  6. Result: Customer dimension not updated for 2026-01-31
+
+================================================================================
+ROOT CAUSE ANALYSIS
+================================================================================
+
+WHY DID THIS HAPPEN?
+
+1. LACK OF SCHEMA CHANGE MANAGEMENT
+   - Source system (Demographics DB) updated schema unilaterally
+   - No integration with Data Engineering change process
+   - No notification channel from source to EDW team
+   - No versioning or change logs maintained
+
+2. NO SCHEMA MONITORING
+   - ETL has no automated schema drift detection
+   - Pre-execution checks only validate file existence, not structure
+   - DML schema is static, not compared against source at runtime
+   - No change data capture (CDC) on source schemas
+
+3. INSUFFICIENT VALIDATION
+   - Schema validation happens AFTER file is read
+   - Should validate on first record before processing
+   - No sampling strategy before full load
+   - No schema evolution handling
+
+4. MISSING DEPENDENCY TRACKING
+   - No explicit mapping between DML and source file structure
+   - When source changes, no automatic notification
+   - Data lineage system doesn't track schema versions
+   - No impact analysis when upstream schema changes
+
+5. NO FALLBACK/VERSIONING
+   - No previous schema versions retained
+   - No ability to handle multiple schema versions
+   - No graceful degradation for optional fields
+   - No schema reconciliation logic
+
+================================================================================
+IMPACT ASSESSMENT
+================================================================================
+
+IMMEDIATE IMPACT:
+  - Job Status: FAILED - No output generated
+  - Customer dimension: Not updated for 2026-01-31
+  - Downstream dependency: Daily_sales_aggregation.mp will fail
+  - SLA: Missed (job failed before completing)
+  - Business Impact: CRITICAL
+    * Customer segmentation stale by 1 day
+    * Downstream reporting delayed 24 hours
+    * Dashboards show incomplete data
+
+BROADER IMPACT:
+  - System reliability: QUESTIONABLE
+  - Data quality: IMPACTED (upstream change without coordination)
+  - Cross-system dependencies: EXPOSED
+  - Manual intervention required: YES
+
+AFFECTED PROCESSES:
+  - customer_enrichment (primary) → FAILED
+  - daily_sales_aggregation (downstream) → WILL FAIL (input data missing)
+  - customer_analytics (downstream) → BLOCKED
+  - CRM_sync (cross-system) → STALE DATA
+
+DATA QUALITY IMPACT:
+  - Last valid customer enrichment: 2026-01-30 23:59:59
+  - Records with stale data: 2,456,789 customer dimension records
+  - Staleness: 24+ hours
+  - Impact level: HIGH (affects all downstream queries using customer attributes)
+
+================================================================================
+CORRECTIVE ACTIONS REQUIRED
+================================================================================
+
+IMMEDIATE (Resolve within 1 hour):
+  1. Contact Demographics database owner
+     - Confirm new schema: latitude, longitude, data_quality_flag
+     - Request documentation on schema change
+     - Determine if change is permanent or rollback available
+     - Expected time: 30 minutes
+     
+  2. Update DML schema (dml/customers.dml)
+     - Add new fields: latitude, longitude, data_quality_flag
+     - Remove or deprecate: region (can derive from lat/lon if needed)
+     - Update field descriptions and business rules
+     - Review impact on downstream processes
+     - Expected time: 15 minutes
+     
+  3. Modify graph logic (graphs/customer_enrichment.mp)
+     - Update FileInput::geo_demographics to handle new schema
+     - Option A: Use new lat/lon to calculate region
+     - Option B: Keep region from separate lookup
+     - Update JoinOp and DerivationOp as needed
+     - Expected time: 20 minutes
+     
+  4. Re-run failed job
+     - Execute: customer_enrichment.mp with corrected schema
+     - Expected duration: 45 minutes
+     - Estimated completion: 03:45 UTC
+
+SHORT-TERM (Resolve within 24 hours):
+  5. Implement schema validation in ETL framework
+     - Add pre-execution schema sampling (first 100 records)
+     - Compare actual vs expected schema
+     - Fail fast if mismatch > tolerance threshold
+     - File: src/etl/framework/schema_validator.py
+     
+  6. Create schema change notification process
+     - Implement webhook for source system changes
+     - Route notifications to data-eng-team@company.com
+     - Create automatic incident in change management
+     - Expected development time: 2-3 hours
+     
+  7. Document schema version history
+     - Create schema_history.json for each source
+     - Track changes with dates and reasons
+     - Version DML schemas in git
+     - File: docs/schema_history/
+     
+  8. Establish change management SOP
+     - Require notification for source schema changes
+     - Coordinate changes between source and ETL systems
+     - Implement review cycle before production deployment
+     - Owner: Data Engineering Lead
+
+LONG-TERM (Strategic improvements):
+  9. Implement data contract management
+     - Define formal contracts between source and ETL systems
+     - Versioned schemas with backward compatibility rules
+     - Automated validation at data boundaries
+     - Tools: Great Expectations, Soda SQL, or custom
+     
+ 10. Build schema evolution handling
+     - Support multiple schema versions simultaneously
+     - Implement schema migration patterns
+     - Handle breaking changes gracefully
+     - Expected effort: 2-4 weeks
+
+================================================================================
+PREVENTIVE MEASURES
+================================================================================
+
+1. SCHEMA MONITORING & ALERTING
+   - Daily schema diff check between DML and actual files
+   - Alert if schema divergence detected
+   - Automated reporting to data-eng-team
+
+2. CHANGE MANAGEMENT INTEGRATION
+   - All source schema changes must go through change management
+   - Minimum 48-hour advance notice required
+   - Impact assessment performed before deployment
+   - Rollback plan validated
+
+3. TESTING
+   - New schema changes tested in DEV/QA before PROD
+   - Integration tests with downstream consumers
+   - Data quality tests on new/changed fields
+   - Performance impact assessment
+
+4. DOCUMENTATION
+   - DML schemas maintained as source of truth
+   - Schema change notes recorded with business justification
+   - Data lineage documentation updated
+   - Owner responsibility assigned
+
+5. MONITORING
+   - Real-time data quality monitoring
+   - Schema drift alerts
+   - Job failure trending analysis
+   - Auto-escalation for repeated schema mismatches
+
+================================================================================
+RECOVERY PLAN
+================================================================================
+
+STEP 1: IMMEDIATE SCHEMA FIX (Start: Now)
+  Estimated Time: 1 hour
+  Action: Update DML and modify graph to handle new schema
+
+STEP 2: DATA REFRESH (Start: +1 hour)
+  Estimated Time: 45 minutes
+  Action: Re-run customer_enrichment with corrected schema
+  Expected Completion: 03:45 UTC
+
+STEP 3: DOWNSTREAM JOB RECOVERY (Start: +2 hours)
+  Estimated Time: 2 hours
+  Action: Run daily_sales_aggregation with fresh customer data
+  Expected Completion: 05:45 UTC
+
+STEP 4: PROCESS IMPROVEMENTS (Start: Next business day)
+  Estimated Time: 1-2 days
+  Action: Implement schema change detection and notification
+
+================================================================================
+LESSONS LEARNED
+================================================================================
+
+1. Silent schema changes from upstream systems are business risk
+2. Pre-execution validation must check schema, not just file existence
+3. Data contracts between systems are necessary
+4. Change management process must span across organizational boundaries
+5. Schema versioning essential for maintaining compatibility
+6. Error detection and reporting could be improved (caught too late)
+
+================================================================================
+ASSIGNED TO
+================================================================================
+
+Primary Owner:  Lead Data Engineer (Sarah Chen)
+Incident ID:    INC-2026-01-0847
+Priority:       CRITICAL
+SLA:            1 hour resolution (full job success)
+Escalation:     If not resolved by 03:30 UTC, escalate to VP Engineering
+
+Status:         OPEN
+Created:        2026-01-31 02:06:37 UTC
+Last Updated:   2026-01-31 02:07:10 UTC
+
+================================================================================
+END OF LOG
+================================================================================

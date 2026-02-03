@@ -1,0 +1,518 @@
+//
+// DML Schema: sales.dml
+// Purpose: Define the logical schema for aggregated sales metrics/facts
+// Version: 1.0
+// Last Modified: 2026-02-03
+// Storage Format: Parquet / Teradata
+//
+
+DATASET sales {
+    
+    // Description: Daily and monthly sales aggregation fact table
+    // Frequency: Daily update at 3 AM UTC, monthly summary at 4 AM UTC
+    // Retention: 10 years (regulatory requirement)
+    // Owner: Finance/Analytics Team
+    
+    METADATA {
+        source_system: "ORDER_MANAGEMENT_SYSTEM|WAREHOUSE|FINANCE_ERP",
+        target_database: "EDW",
+        target_table: "SALES_FACT",
+        data_classification: "INTERNAL",
+        pii_fields: [],
+        // Composite primary key
+        primary_key: ["sales_date", "customer_id", "product_id", "warehouse_id"],
+        // Surrogate key
+        surrogate_key: "sales_sk",
+        // Foreign keys
+        foreign_keys: [
+            { field: "customer_id", references_table: "CUSTOMER_DIM" },
+            { field: "product_id", references_table: "PRODUCT_DIM" },
+            { field: "sales_date", references_table: "DATE_DIM" }
+        ],
+        // Partitioning for performance
+        partition_strategy: "sales_date RANGE PARTITION BY MONTH",
+        clustering_keys: ["customer_segment", "product_category"],
+        incremental_column: "load_timestamp",
+        // Quality rules
+        data_quality_rules: [
+            "sales_date IS NOT NULL",
+            "total_sales_amount > 0",
+            "sales_order_count > 0"
+        ]
+    }
+    
+    // ========================================================================
+    // FACT TABLE KEYS
+    // ========================================================================
+    
+    FIELD sales_sk {
+        description: "Surrogate key for this fact record"
+        datatype: BIGINT
+        nullable: FALSE
+        precision: 19
+        char_length: N/A
+        constraints: PRIMARY_KEY
+        business_rule: "Auto-generated, used in drill-down queries"
+        example_value: "112233445566778899"
+    }
+    
+    FIELD sales_date {
+        description: "Date of sales occurrence"
+        datatype: DATE
+        nullable: FALSE
+        precision: N/A
+        char_length: N/A
+        constraints: NOT_NULL, FOREIGN_KEY
+        references: "DATE_DIM.calendar_date"
+        business_rule: "Partition key, critical for query performance"
+        example_value: "2026-02-03"
+    }
+    
+    FIELD customer_id {
+        description: "Foreign key to customer dimension"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        constraints: NOT_NULL, FOREIGN_KEY
+        references: "CUSTOMER_DIM.customer_id"
+        business_rule: "Join key for customer attributes"
+        example_value: "567890"
+    }
+    
+    FIELD product_id {
+        description: "Foreign key to product dimension"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        constraints: NOT_NULL, FOREIGN_KEY
+        references: "PRODUCT_DIM.product_id"
+        business_rule: "Join key for product attributes"
+        example_value: "45678"
+    }
+    
+    FIELD warehouse_id {
+        description: "Fulfillment warehouse identifier"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 5
+        char_length: N/A
+        default_value: NULL
+        constraints: NONE
+        business_rule: "Warehouse efficiency analysis"
+        example_value: "3"
+    }
+    
+    FIELD sales_channel {
+        description: "Sales channel code"
+        datatype: STRING
+        nullable: TRUE
+        precision: N/A
+        char_length: 20
+        default_value: "ONLINE"
+        constraints: CHECK
+        check_condition: "sales_channel IN ('ONLINE', 'RETAIL', 'PHONE', 'EDI', 'MARKETPLACE')"
+        valid_values: ["ONLINE", "RETAIL", "PHONE", "EDI", "MARKETPLACE"]
+        business_rule: "Channel attribution for reporting"
+        example_value: "ONLINE"
+    }
+    
+    // ========================================================================
+    // SALES VOLUME METRICS
+    // ========================================================================
+    
+    FIELD sales_order_count {
+        description: "Number of orders on this date by dimension combination"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: NOT_NULL, CHECK
+        check_condition: "sales_order_count > 0"
+        business_rule: "Additive measure for volume analysis"
+        example_value: "5"
+    }
+    
+    FIELD sales_quantity {
+        description: "Total units sold"
+        datatype: INTEGER
+        nullable: FALSE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: NOT_NULL, CHECK
+        check_condition: "sales_quantity > 0"
+        business_rule: "Physical unit tracking"
+        example_value: "50"
+    }
+    
+    FIELD unique_customers {
+        description: "Count of unique customers in aggregation"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: CHECK
+        check_condition: "unique_customers > 0"
+        business_rule: "Non-additive measure, caution with rollups"
+        example_value: "1"
+    }
+    
+    // ========================================================================
+    // FINANCIAL METRICS (Revenue & Profitability)
+    // ========================================================================
+    
+    FIELD gross_sales_amount {
+        description: "Total sales at list price"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: NOT_NULL, CHECK
+        check_condition: "gross_sales_amount >= 0"
+        business_rule: "Pre-discount revenue"
+        example_value: "5000.00"
+        currency: "USD"
+    }
+    
+    FIELD total_discount_amount {
+        description: "Total discounts applied"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "total_discount_amount >= 0"
+        business_rule: "Sum of all discounts on orders"
+        example_value: "500.00"
+        currency: "USD"
+    }
+    
+    FIELD net_sales_amount {
+        description: "Sales revenue after discounts"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: NOT_NULL, CHECK
+        check_condition: "net_sales_amount > 0"
+        business_rule: "Key revenue metric: gross - discount"
+        example_value: "4500.00"
+        currency: "USD"
+    }
+    
+    FIELD total_shipping_cost {
+        description: "Aggregate shipping charges"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "total_shipping_cost >= 0"
+        business_rule: "Added to net sales for customer total"
+        example_value: "450.00"
+        currency: "USD"
+    }
+    
+    FIELD total_tax_amount {
+        description: "Sales/VAT tax collected"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "total_tax_amount >= 0"
+        business_rule: "Tax liability tracking"
+        example_value: "360.00"
+        currency: "USD"
+    }
+    
+    FIELD total_revenue {
+        description: "Total revenue: net_sales + shipping + tax"
+        datatype: DECIMAL
+        nullable: FALSE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: NOT_NULL, CHECK
+        check_condition: "total_revenue > 0"
+        business_rule: "Bottom line revenue metric"
+        example_value: "5310.00"
+        currency: "USD"
+    }
+    
+    FIELD total_cogs {
+        description: "Total cost of goods sold"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "total_cogs >= 0"
+        business_rule: "From product master data"
+        example_value: "2500.00"
+        currency: "USD"
+    }
+    
+    FIELD total_margin_amount {
+        description: "Gross margin: net_sales - cogs"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "total_margin_amount >= 0"
+        business_rule: "Key profitability metric"
+        example_value: "2000.00"
+        currency: "USD"
+    }
+    
+    FIELD margin_percentage {
+        description: "Gross margin %: (margin / net_sales) * 100"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "margin_percentage >= 0 AND margin_percentage <= 100"
+        business_rule: "Profitability indicator"
+        example_value: "44.44"
+    }
+    
+    FIELD operating_profit {
+        description: "Operating profit after operational expenses"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "operating_profit >= 0"
+        business_rule: "Derived metric for executive dashboard"
+        example_value: "1500.00"
+        currency: "USD"
+    }
+    
+    // ========================================================================
+    // PAYMENT & FULFILLMENT METRICS
+    // ========================================================================
+    
+    FIELD cash_collected {
+        description: "Cash received from orders"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "cash_collected >= 0"
+        business_rule: "Cash flow analysis"
+        example_value: "5310.00"
+        currency: "USD"
+    }
+    
+    FIELD accounts_receivable {
+        description: "Outstanding AR from orders"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "accounts_receivable >= 0"
+        business_rule: "Aging analysis for collections"
+        example_value: "0.00"
+        currency: "USD"
+    }
+    
+    FIELD fulfilled_order_count {
+        description: "Orders completed/delivered"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: CHECK
+        check_condition: "fulfilled_order_count >= 0"
+        business_rule: "Service level indicator"
+        example_value: "5"
+    }
+    
+    FIELD cancelled_order_count {
+        description: "Orders cancelled"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: CHECK
+        check_condition: "cancelled_order_count >= 0"
+        business_rule: "Cancellation rate analysis"
+        example_value: "0"
+    }
+    
+    FIELD return_order_count {
+        description: "Orders with returns/RMA"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: CHECK
+        check_condition: "return_order_count >= 0"
+        business_rule: "Returns management KPI"
+        example_value: "0"
+    }
+    
+    FIELD return_amount {
+        description: "Dollar value of returns"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 18
+        scale: 2
+        char_length: N/A
+        default_value: 0.00
+        constraints: CHECK
+        check_condition: "return_amount >= 0"
+        business_rule: "Revenue adjustment"
+        example_value: "0.00"
+        currency: "USD"
+    }
+    
+    // ========================================================================
+    // QUALITY & PERFORMANCE INDICATORS
+    // ========================================================================
+    
+    FIELD on_time_delivery_count {
+        description: "Orders delivered on-time"
+        datatype: INTEGER
+        nullable: TRUE
+        precision: 10
+        char_length: N/A
+        default_value: 0
+        constraints: CHECK
+        check_condition: "on_time_delivery_count >= 0"
+        business_rule: "SLA compliance tracking"
+        example_value: "5"
+    }
+    
+    FIELD on_time_delivery_rate {
+        description: "Percentage of on-time deliveries"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: 100.00
+        constraints: CHECK
+        check_condition: "on_time_delivery_rate >= 0 AND on_time_delivery_rate <= 100"
+        business_rule: "KPI for logistics"
+        example_value: "100.00"
+    }
+    
+    FIELD average_fulfillment_days {
+        description: "Average days from order to delivery"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "average_fulfillment_days > 0"
+        business_rule: "Performance metric"
+        example_value: "3.50"
+    }
+    
+    FIELD customer_satisfaction_score {
+        description: "Average customer satisfaction (0-100)"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "customer_satisfaction_score >= 0 AND customer_satisfaction_score <= 100"
+        business_rule: "From surveys/ratings"
+        example_value: "92.50"
+    }
+    
+    // ========================================================================
+    // AUDIT & ADMINISTRATIVE FIELDS
+    // ========================================================================
+    
+    FIELD data_quality_score {
+        description: "Quality score for this aggregation (0-100)"
+        datatype: DECIMAL
+        nullable: TRUE
+        precision: 5
+        scale: 2
+        char_length: N/A
+        default_value: NULL
+        constraints: CHECK
+        check_condition: "data_quality_score >= 0 AND data_quality_score <= 100"
+        business_rule: "Calculated from completeness and accuracy"
+        example_value: "98.50"
+    }
+    
+    FIELD load_timestamp {
+        description: "When this record was loaded into DW"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        business_rule: "Audit field, used for incremental loads"
+        example_value: "2026-02-04 03:15:30.123456"
+    }
+    
+    FIELD last_update_timestamp {
+        description: "Last modification timestamp"
+        datatype: TIMESTAMP
+        nullable: FALSE
+        precision: 6
+        char_length: N/A
+        default_value: CURRENT_TIMESTAMP
+        constraints: NOT_NULL
+        business_rule: "Updated when underlying facts change"
+        example_value: "2026-02-04 03:15:30.123456"
+    }
+    
+    FIELD etl_process_id {
+        description: "ETL process run identifier"
+        datatype: STRING
+        nullable: TRUE
+        precision: N/A
+        char_length: 50
+        default_value: NULL
+        constraints: NONE
+        business_rule: "Links to ETL execution logs for debugging"
+        example_value: "DAILY_SALES_RUN_20260204_031500"
+    }
+    
+}
